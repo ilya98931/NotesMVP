@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException, Depends, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import create_engine, Column, Integer, String, Text, ForeignKey
 from sqlalchemy.orm import declarative_base, sessionmaker, Session, relationship
@@ -7,11 +8,10 @@ from typing import List, Optional
 from datetime import datetime, timedelta
 from jose import JWTError, jwt
 import os
-import bcrypt  # ← заменили passlib на прямой bcrypt
+import bcrypt
 
-# ==========================================
-# 1. НАСТРОЙКИ БЕЗОПАСНОСТИ И БД
-# ==========================================
+
+# 1.Настройки безопастности и бд
 from dotenv import load_dotenv
 load_dotenv()
 SECRET_KEY = os.getenv("SECRET_KEY", "dev_fallback_key")
@@ -24,7 +24,6 @@ engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
-
 def get_db():
     db = SessionLocal()
     try:
@@ -32,10 +31,7 @@ def get_db():
     finally:
         db.close()
 
-
-# ==========================================
-# 2. МОДЕЛИ БАЗЫ ДАННЫХ
-# ==========================================
+# 2.Модели базы данных
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
@@ -56,9 +52,7 @@ class Note(Base):
 Base.metadata.create_all(bind=engine)
 
 
-# ==========================================
-# 3. PYDANTIC СХЕМЫ
-# ==========================================
+# 3.Pydantic
 class UserRegister(BaseModel):
     username: str
     password: str
@@ -82,9 +76,7 @@ class NoteResponse(NoteCreate):
         from_attributes = True
 
 
-# ==========================================
-# 4. ФУНКЦИИ АУТЕНТИФИКАЦИИ (теперь на чистом bcrypt)
-# ==========================================
+# 4.Функции аутентификации
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return bcrypt.checkpw(
         plain_password.encode('utf-8'),
@@ -128,12 +120,18 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
     return user
 
-
-# ==========================================
-# 5. API ЭНДПОИНТЫ
-# ==========================================
+# 5.API эндпоинты
 app = FastAPI(title="MVP Заметки API (с JWT)", version="2.0")
 
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  #Разрешаем запросы с любого источника
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def root():
@@ -182,7 +180,7 @@ def read_notes(db: Session = Depends(get_db), current_user: User = Depends(get_c
     return notes
 
 
-# 5. ОБНОВЛЕНИЕ ЗАМЕТКИ (CRUD: Update)
+# 6.Обновление заметк
 @app.put("/notes/{note_id}", response_model=NoteResponse)
 def update_note(
         note_id: int,
@@ -190,7 +188,7 @@ def update_note(
         db: Session = Depends(get_db),
         current_user: User = Depends(get_current_user)
 ):
-    # Ищем заметку, которая принадлежит ИМЕННО текущему пользователю
+    #Ищем заметку, которая принадлежит текущему пользователю
     db_note = db.query(Note).filter(
         Note.id == note_id,
         Note.owner_id == current_user.id
@@ -209,7 +207,7 @@ def update_note(
     return db_note
 
 
-# 6. УДАЛЕНИЕ ЗАМЕТКИ (CRUD: Delete)
+# 7.Удаление заметки
 @app.delete("/notes/{note_id}", status_code=204)
 def delete_note(
         note_id: int,
@@ -227,3 +225,5 @@ def delete_note(
     db.delete(db_note)
     db.commit()
     return None
+
+app.mount("/", StaticFiles(directory=".", html=True), name="static")

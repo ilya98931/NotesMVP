@@ -1,0 +1,223 @@
+body {
+    background-color: #ffffff;
+    min-height: 100vh;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+#app {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 30px 20px;
+}
+
+/*Карточки заметок*/
+.note-card {
+    border: 1px solid #e9ecef;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+    animation: fadeInUp 0.4s ease-out;
+}
+
+.note-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+.note-card .card-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin-bottom: 12px;
+}
+
+.note-card .card-text {
+    color: #6c757d;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-height: 100px;
+}
+
+.note-card .card-footer {
+    padding-top: 16px !important;
+}
+
+.note-card .btn {
+    font-size: 13px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+/*Заголовок страницы*/
+#main-screen h2 {
+    color: #1a1a1a;
+    font-weight: 700;
+    margin: 0;
+}
+
+/*Поиск*/
+#searchInput {
+    border: 1px solid #dee2e6;
+    border-radius: 12px;
+    padding: 14px 20px;
+    font-size: 16px;
+}
+
+#searchInput:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+    outline: none;
+}
+
+/*Кнопка Новая заметка*/
+.btn-success {
+    background: linear-gradient(135deg, #0d6efd 0%, #6ea8fe 100%);
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(13, 110, 253, 0.3);
+    transition: all 0.2s;
+}
+
+.btn-success:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(13, 110, 253, 0.4);
+    background: linear-gradient(135deg, #0b5ed7 0%, #6ea8fe 100%);
+    color: #ffffff;
+}
+
+/*Кнопка Выйти*/
+.btn-danger {
+    background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+    transition: all 0.2s;
+}
+
+.btn-danger:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(220, 53, 69, 0.4);
+    background: linear-gradient(135deg, #c82333 0%, #bd2130 100%);
+}
+
+/*Модальное окно (удалить/новая заметка)*/
+.modal-content {
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+}
+
+.modal-header {
+    border-bottom: 1px solid #f0f0f0;
+    padding: 20px 24px;
+}
+
+.modal-body {
+    padding: 24px;
+}
+
+.modal-footer {
+    border-top: 1px solid #f0f0f0;
+    padding: 16px 24px;
+}
+
+/*Форма авторизации*/
+#auth-screen .card {
+    border: 1px solid #e9ecef;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+}
+
+#auth-screen h3 {
+    font-weight: 700;
+    color: #1a1a1a;
+}
+
+/*Пустое состояние*/
+#notes-container p.text-muted {
+    font-size: 1.1rem;
+    padding: 40px 0;
+}
+
+/*Анимация появления карточек*/
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/*Мобильная адаптация*/
+@media (max-width: 576px) {
+    #app {
+        padding: 15px 10px;
+    }
+
+    #main-screen h2 {
+        font-size: 1.5rem;
+    }
+
+    .btn-lg {
+        font-size: 14px;
+        padding: 10px 16px;
+    }
+
+    .note-card .card-title {
+        font-size: 1.1rem;
+    }
+}
+.loading-spinner { display: none; }
+.loading-spinner.active { display: block; }
+.error-alert { display: none; }
+.error-alert.active { display: block; }
+
+#notes-container {
+    border: 1px solid #e9ecef;
+    border-radius: 16px;
+    background-color: #f8f9fa;
+    padding: 20px;
+    min-height: 120px;
+}
+
+/*Карточки в контейнере*/
+#notes-container .note-card {
+    background-color: #ffffff;
+    border: 1px solid #dee2e6;
+}
+
+
+/*Обёртка поиска*/
+.search-wrapper {
+    display: grid;
+    align-items: center;
+}
+
+.search-wrapper > * {
+    grid-area: 1 / 1;
+}
+
+.search-icon {
+    justify-self: start;
+    margin-left: 16px;
+    color: #6c757d;
+    pointer-events: none;
+    z-index: 5;
+}
+
+#searchInput {
+    padding-left: 44px;
+}
