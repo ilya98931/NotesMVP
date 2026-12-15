@@ -3,3 +3,6 @@ notes.db
 __pycache__/
 venv/
 *.pyc
+# Локальные рабочие заметки
+CLAUDE.md
+ROADMAP.md
