@@ -111,6 +111,22 @@
                     <label for="note-content" class="form-label">Содержание</label>
                     <textarea id="note-content" class="form-control" rows="6"></textarea>
                 </div>
+                <div class="mb-3">
+                    <label for="note-parent" class="form-label">Главная заметка</label>
+                    <select id="note-parent" class="form-select"></select>
+                    <div class="form-text">Эта заметка станет подзаметкой выбранной.</div>
+                </div>
+
+                <!-- связанные заметки (только у сохранённой заметки) -->
+                <div id="links-section" class="links-section">
+                    <label for="link-target" class="form-label">Связанные заметки</label>
+                    <ul id="links-list" class="list-unstyled mb-2"></ul>
+                    <div class="d-flex gap-2">
+                        <select id="link-target" class="form-select"></select>
+                        <button type="button" onclick="addLink()" class="btn btn-outline-primary">Связать</button>
+                    </div>
+                </div>
+                <p id="links-hint" class="form-text">Связи с другими заметками можно добавить после сохранения.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Отмена</button>

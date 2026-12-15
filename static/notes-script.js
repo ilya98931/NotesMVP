@@ -3,6 +3,7 @@ const API_URL = window.location.origin;
 let token = localStorage.getItem('token');
 let modal;
 let allNotes = [];
+let allLinks = []; // свободные связи: [{id, source, target}]
 
 document.addEventListener('DOMContentLoaded', () => {
     modal = new bootstrap.Modal(document.getElementById('noteModal'));
@@ -45,6 +46,24 @@ document.addEventListener('DOMContentLoaded', () => {
     // Если токен есть - главный экран
     if (token) showMainScreen();
 });
+
+//Запрос к API с токеном. При 401 (токен истёк) - выходим из аккаунта
+async function apiFetch(path, options = {}) {
+    const headers = { 'Authorization': `Bearer ${token}`, ...(options.headers || {}) };
+    const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+
+    if (res.status === 401) {
+        logout();
+        throw new Error('Сессия истекла. Войдите снова.');
+    }
+    if (!res.ok) {
+        // Показываем текст ошибки от сервера (например "получится цикл"), если он есть
+        let detail = 'Ошибка запроса';
+        try { detail = (await res.json()).detail || detail; } catch (_) {}
+        throw new Error(detail);
+    }
+    return res;
+}
 
 //авторизация
 async function login(e) {
@@ -115,23 +134,43 @@ async function loadNotes() {
     hideError();
 
     try {
-        const res = await fetch(`${API_URL}/notes/`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-
-        if (res.status === 401) {
-            logout();
-            throw new Error('Сессия истекла. Войдите снова.');
-        }
-        if (!res.ok) throw new Error('Ошибка загрузки заметок');
-
-        allNotes = await res.json();
-        renderNotes(allNotes);
+        // Заметки и граф (из него берём свободные связи) загружаем параллельно
+        const [notesRes, graphRes] = await Promise.all([apiFetch('/notes/'), apiFetch('/graph/')]);
+        allNotes = await notesRes.json();
+        const graph = await graphRes.json();
+        allLinks = graph.edges.filter(edge => edge.type === 'link');
+        filterNotes();
     } catch (error) {
         showError(error.message);
     } finally {
         showLoading(false);
     }
+}
+
+//Вспомогательные функции для связей
+function findNote(id) {
+    return allNotes.find(note => note.id === id);
+}
+
+function getChildren(id) {
+    return allNotes.filter(note => note.parent_id === id);
+}
+
+// Связи заметки: [{linkId, note}] - вторая заметка связи, в какую бы сторону связь ни была создана
+function getLinkedNotes(id) {
+    return allLinks
+        .filter(link => link.source === id || link.target === id)
+        .map(link => ({ linkId: link.id, note: findNote(link.source === id ? link.target : link.source) }))
+        .filter(item => item.note);
+}
+
+// id всех подзаметок (на любой глубине) - их нельзя выбрать главной, иначе будет цикл
+function getDescendantIds(id) {
+    const result = [];
+    getChildren(id).forEach(child => {
+        result.push(child.id, ...getDescendantIds(child.id));
+    });
+    return result;
 }
 
 function renderNotes(notes) {
@@ -144,16 +183,27 @@ function renderNotes(notes) {
     }
 
     notes.forEach(note => {
+        // Значки связей: главная заметка, число подзаметок и свободных связей
+        const parent = note.parent_id ? findNote(note.parent_id) : null;
+        const childrenCount = getChildren(note.id).length;
+        const linksCount = getLinkedNotes(note.id).length;
+
+        let relations = '';
+        if (parent) relations += `<span class="badge text-bg-light border">↑ ${escapeHtml(parent.title)}</span>`;
+        if (childrenCount) relations += `<span class="badge text-bg-light border">Подзаметок: ${childrenCount}</span>`;
+        if (linksCount) relations += `<span class="badge text-bg-light border">Связей: ${linksCount}</span>`;
+
+        // В onclick передаём только id (число), заметку берём из allNotes - так кавычки и переносы в тексте ничего не ломают
         container.innerHTML += `
             <div class="col-12 col-md-6 col-lg-4">
                 <div class="card note-card h-100">
                     <div class="card-body">
                         <h5 class="card-title">${escapeHtml(note.title)}</h5>
+                        ${relations ? `<div class="note-relations">${relations}</div>` : ''}
                         <p class="card-text">${escapeHtml(note.content || '')}</p>
                     </div>
                     <div class="card-footer bg-transparent border-0 d-flex justify-content-end gap-2">
-                        <button onclick="editNote(${note.id}, '${escapeHtml(note.title)}', '${escapeHtml(note.content || '')}')"
-                                class="btn btn-sm btn-outline-primary">Изменить</button>
+                        <button onclick="editNote(${note.id})" class="btn btn-sm btn-outline-primary">Изменить</button>
                         <button onclick="deleteNote(${note.id})" class="btn btn-sm btn-outline-danger">Удалить</button>
                     </div>
                 </div>
@@ -170,22 +220,96 @@ function filterNotes() {
     renderNotes(filtered);
 }
 
-function openModal(id = null, title = '', content = '') {
+function openModal(id = null) {
+    const note = id ? findNote(id) : null;
+
     document.getElementById('note-id').value = id || '';
-    document.getElementById('note-title').value = title;
-    document.getElementById('note-content').value = content;
+    document.getElementById('note-title').value = note ? note.title : '';
+    document.getElementById('note-content').value = note ? (note.content || '') : '';
     document.getElementById('modalTitle').innerText = id ? 'Редактировать заметку' : 'Новая заметка';
+
+    // Список "Главная заметка": все заметки, кроме этой и её подзаметок
+    const excluded = id ? [id, ...getDescendantIds(id)] : [];
+    const parentSelect = document.getElementById('note-parent');
+    parentSelect.innerHTML = '<option value="">— нет —</option>';
+    allNotes
+        .filter(n => !excluded.includes(n.id))
+        .forEach(n => parentSelect.add(new Option(n.title, n.id)));
+    parentSelect.value = note && note.parent_id ? note.parent_id : '';
+
+    // Связи доступны только у уже сохранённой заметки (нужен её id)
+    document.getElementById('links-section').style.display = id ? 'block' : 'none';
+    document.getElementById('links-hint').style.display = id ? 'none' : 'block';
+    if (id) renderLinks(id);
+
     modal.show();
 }
 
-function editNote(id, title, content) {
-    openModal(id, title, content);
+function editNote(id) {
+    openModal(id);
+}
+
+// Список связей в модальном окне + выпадающий список "с чем связать"
+function renderLinks(id) {
+    const linked = getLinkedNotes(id);
+
+    const list = document.getElementById('links-list');
+    list.innerHTML = linked.length ? '' : '<li class="text-muted">Связей пока нет</li>';
+    linked.forEach(({ linkId, note }) => {
+        list.innerHTML += `
+            <li>
+                <span class="link-title" onclick="editNote(${note.id})">${escapeHtml(note.title)}</span>
+                <button type="button" onclick="removeLink(${linkId})" class="btn-close btn-sm" aria-label="Удалить связь"></button>
+            </li>
+        `;
+    });
+
+    // Связать можно с любой заметкой, кроме этой и уже связанных
+    const linkedIds = linked.map(item => item.note.id);
+    const select = document.getElementById('link-target');
+    select.innerHTML = '';
+    allNotes
+        .filter(n => n.id !== id && !linkedIds.includes(n.id))
+        .forEach(n => select.add(new Option(n.title, n.id)));
+    select.disabled = select.options.length === 0;
+}
+
+async function addLink() {
+    const id = Number(document.getElementById('note-id').value);
+    const targetId = Number(document.getElementById('link-target').value);
+    if (!id || !targetId) return;
+
+    try {
+        await apiFetch('/links/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source_id: id, target_id: targetId })
+        });
+        await loadNotes();
+        renderLinks(id);
+    } catch (error) {
+        alert('Ошибка: ' + error.message);
+    }
+}
+
+async function removeLink(linkId) {
+    const id = Number(document.getElementById('note-id').value);
+
+    try {
+        await apiFetch(`/links/${linkId}`, { method: 'DELETE' });
+        await loadNotes();
+        renderLinks(id);
+    } catch (error) {
+        alert('Ошибка: ' + error.message);
+    }
 }
 
 async function saveNote() {
     const id = document.getElementById('note-id').value;
     const title = document.getElementById('note-title').value.trim();
     const content = document.getElementById('note-content').value;
+    const parentValue = document.getElementById('note-parent').value;
+    const parent_id = parentValue ? Number(parentValue) : null;
 
     if (!title) {
         alert('Заголовок обязателен!');
@@ -193,19 +317,14 @@ async function saveNote() {
     }
 
     try {
-        const url = id ? `${API_URL}/notes/${id}` : `${API_URL}/notes/`;
+        const path = id ? `/notes/${id}` : '/notes/';
         const method = id ? 'PUT' : 'POST';
 
-        const res = await fetch(url, {
+        await apiFetch(path, {
             method: method,
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ title, content })
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, content, parent_id })
         });
-
-        if (!res.ok) throw new Error('Ошибка сохранения');
 
         modal.hide();
         await loadNotes();
@@ -215,15 +334,10 @@ async function saveNote() {
 }
 
 async function deleteNote(id) {
-    if (!confirm('Удалить заметку?')) return;
+    if (!confirm('Удалить заметку? Подзаметки останутся, связи с ней удалятся.')) return;
 
     try {
-        const res = await fetch(`${API_URL}/notes/${id}`, {
-            method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-
-        if (!res.ok) throw new Error('Ошибка удаления');
+        await apiFetch(`/notes/${id}`, { method: 'DELETE' });
         await loadNotes();
     } catch (error) {
         alert('Ошибка: ' + error.message);

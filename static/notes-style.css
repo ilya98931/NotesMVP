@@ -221,3 +221,43 @@ body {
 #searchInput {
     padding-left: 44px;
 }
+
+/*Связи на карточке*/
+.note-relations {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.note-relations .badge {
+    font-weight: 500;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/*Связанные заметки в модальном окне*/
+.links-section {
+    border-top: 1px solid #f0f0f0;
+    padding-top: 16px;
+}
+
+#links-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    background-color: #f8f9fa;
+}
+
+#links-list .link-title {
+    color: #0d6efd;
+    cursor: pointer;
+}
+
+#links-list .link-title:hover {
+    text-decoration: underline;
+}
