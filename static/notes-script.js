@@ -4,6 +4,10 @@ let token = localStorage.getItem('token');
 let modal;
 let allNotes = [];
 let allLinks = []; // свободные связи: [{id, source, target}]
+let allEdges = []; // все рёбра графа (и "parent", и "link") из GET /graph/
+let currentView = 'list'; // 'list' - карточки, 'graph' - граф связей
+let network = null; // объект графа vis-network (создаётся при первом открытии графа)
+let graphNodes = null; // узлы графа (vis.DataSet), через них меняем подсветку при поиске
 
 document.addEventListener('DOMContentLoaded', () => {
     modal = new bootstrap.Modal(document.getElementById('noteModal'));
@@ -138,8 +142,10 @@ async function loadNotes() {
         const [notesRes, graphRes] = await Promise.all([apiFetch('/notes/'), apiFetch('/graph/')]);
         allNotes = await notesRes.json();
         const graph = await graphRes.json();
+        allEdges = graph.edges;
         allLinks = graph.edges.filter(edge => edge.type === 'link');
         filterNotes();
+        if (currentView === 'graph') renderGraph();
     } catch (error) {
         showError(error.message);
     } finally {
@@ -218,6 +224,82 @@ function filterNotes() {
         note.title.toLowerCase().includes(query)
     );
     renderNotes(filtered);
+    highlightGraph(); // на графе поиск не скрывает узлы, а подсвечивает найденные
+}
+
+//Переключение вида: список карточек или граф
+function setView(view) {
+    currentView = view;
+    document.getElementById('view-list-btn').classList.toggle('active', view === 'list');
+    document.getElementById('view-graph-btn').classList.toggle('active', view === 'graph');
+    document.getElementById('notes-container').style.display = view === 'list' ? '' : 'none';
+    // Граф рисуем только когда контейнер виден: vis-network нужен его реальный размер
+    document.getElementById('graph-view').style.display = view === 'graph' ? 'block' : 'none';
+    if (view === 'graph') renderGraph();
+}
+
+//Граф связей (библиотека vis-network)
+function renderGraph() {
+    // Запоминаем, где стояли узлы, чтобы после сохранения заметки граф не "перемешивался"
+    const positions = network ? network.getPositions() : {};
+
+    graphNodes = new vis.DataSet(allNotes.map(note => {
+        const hasChildren = getChildren(note.id).length > 0;
+        return {
+            id: note.id,
+            label: note.title,
+            title: note.content ? note.content.slice(0, 200) : note.title, // всплывающая подсказка
+            size: hasChildren ? 22 : 14, // главные заметки крупнее
+            ...(positions[note.id] || {}) // x, y - прежнее положение узла
+        };
+    }));
+
+    const edges = new vis.DataSet(allEdges.map((edge, i) => edge.type === 'parent'
+        ? { id: `p${i}`, from: edge.source, to: edge.target, arrows: 'to', color: { color: '#6c757d' } }
+        : { id: `l${i}`, from: edge.source, to: edge.target, dashes: true, color: { color: '#0d6efd' } }
+    ));
+
+    const options = {
+        nodes: {
+            shape: 'dot',
+            color: { background: '#6ea8fe', border: '#0d6efd' },
+            font: { size: 14, color: '#1a1a1a' }
+        },
+        edges: { width: 2, smooth: false },
+        physics: { solver: 'forceAtlas2Based', stabilization: { iterations: 150 } },
+        interaction: { hover: true, tooltipDelay: 300 }
+    };
+
+    if (!network) {
+        network = new vis.Network(document.getElementById('graph-container'), { nodes: graphNodes, edges }, options);
+        // Клик по узлу открывает заметку в том же модальном окне, что и в списке
+        network.on('click', params => {
+            if (params.nodes.length) editNote(params.nodes[0]);
+        });
+    } else {
+        network.setData({ nodes: graphNodes, edges });
+    }
+    highlightGraph();
+}
+
+// Подсветка узлов, подходящих под поиск; остальные становятся бледными
+function highlightGraph() {
+    if (!graphNodes) return;
+    const query = document.getElementById('searchInput').value.toLowerCase();
+
+    graphNodes.update(allNotes.map(note => {
+        const match = query && note.title.toLowerCase().includes(query);
+        const faded = query && !match;
+        return {
+            id: note.id,
+            color: match
+                ? { background: '#ffc107', border: '#d39e00' }
+                : faded
+                    ? { background: '#e9ecef', border: '#ced4da' }
+                    : { background: '#6ea8fe', border: '#0d6efd' },
+            font: { color: faded ? '#adb5bd' : '#1a1a1a' }
+        };
+    }));
 }
 
 function openModal(id = null) {

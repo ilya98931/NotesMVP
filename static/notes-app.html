@@ -77,6 +77,12 @@
             <input type="text" id="searchInput" class="form-control form-control-lg" placeholder="Поиск по заголовку...">
      </div>
 
+        <!-- переключатель вида: список карточек / граф связей -->
+        <div class="btn-group mb-4 view-switch" role="group" aria-label="Вид">
+            <button type="button" id="view-list-btn" onclick="setView('list')" class="btn btn-outline-primary active">Список</button>
+            <button type="button" id="view-graph-btn" onclick="setView('graph')" class="btn btn-outline-primary">Граф</button>
+        </div>
+
         <!-- загрузка (индикатор)-->
         <div id="loading" class="text-center my-5 loading-spinner">
             <div class="spinner-border text-primary" role="status">
@@ -90,6 +96,16 @@
 
         <!-- Контейнер для заметок -->
         <div id="notes-container" class="row g-4"></div>
+
+        <!-- Граф связей (показывается вместо списка) -->
+        <div id="graph-view" style="display: none;">
+            <div class="graph-legend">
+                <span><span class="legend-line legend-parent"></span>главная → подзаметка</span>
+                <span><span class="legend-line legend-link"></span>связь</span>
+                <span class="text-muted">Клик по узлу открывает заметку</span>
+            </div>
+            <div id="graph-container"></div>
+        </div>
     </div>
 </div>
 
@@ -137,6 +153,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
 <script src="notes-script.js" defer></script>
 </body>
 </html>
