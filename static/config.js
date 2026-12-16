@@ -1,6 +1,6 @@
 // Адрес бэкенда (API), когда фронт открыт с GitHub Pages.
-// Заполняется на этапе деплоя, например: 'https://notes-api.example.com' (без / в конце).
-const BACKEND_URL = '';
+// Бэкенд работает на VPS, HTTPS через Caddy (docker-compose.prod.yml). Без / в конце.
+const BACKEND_URL = 'https://notesmvp.duckdns.org';
 
 // Локально фронт и API работают на одном сервере (uvicorn раздаёт и static/, и API),
 // поэтому адрес API совпадает с адресом страницы. На GitHub Pages API находится на другом сервере.
