@@ -262,6 +262,44 @@ body {
     text-decoration: underline;
 }
 
+/*Экран папок*/
+#folders-screen h2 {
+    color: #1a1a1a;
+    font-weight: 700;
+    margin: 0;
+}
+
+.folder-card {
+    cursor: pointer;
+}
+
+.folder-card .card-title::before {
+    content: "📁 ";
+}
+
+.folder-card .folder-count {
+    color: #6c757d;
+    margin: 0;
+}
+
+#folders-container {
+    border: 1px solid #e9ecef;
+    border-radius: 16px;
+    background-color: #f8f9fa;
+    padding: 20px;
+    min-height: 120px;
+}
+
+#folders-container p.text-muted {
+    font-size: 1.1rem;
+    padding: 40px 0;
+}
+
+.back-link {
+    text-decoration: none;
+    font-weight: 600;
+}
+
 /*Граф связей*/
 #graph-container {
     height: 70vh;

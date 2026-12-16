@@ -2,7 +2,9 @@ const API_URL = window.location.origin;
 
 let token = localStorage.getItem('token');
 let modal;
-let allNotes = [];
+let allFolders = []; // папки пользователя: [{id, name, notes_count}]
+let currentFolder = null; // открытая папка {id, name}; null - показан экран папок
+let allNotes = []; // заметки открытой папки
 let allLinks = []; // свободные связи: [{id, source, target}]
 let allEdges = []; // все рёбра графа (и "parent", и "link") из GET /graph/
 let currentView = 'list'; // 'list' - карточки, 'graph' - граф связей
@@ -63,7 +65,15 @@ async function apiFetch(path, options = {}) {
     if (!res.ok) {
         // Показываем текст ошибки от сервера (например "получится цикл"), если он есть
         let detail = 'Ошибка запроса';
-        try { detail = (await res.json()).detail || detail; } catch (_) {}
+        try {
+            const data = await res.json();
+            if (typeof data.detail === 'string') {
+                detail = data.detail;
+            } else if (Array.isArray(data.detail)) {
+                // Ошибка валидации FastAPI (422) приходит списком: [{loc, msg, ...}] - собираем его в строку
+                detail = 'Неверные данные: ' + data.detail.map(d => `${d.loc.slice(-1)[0]} — ${d.msg}`).join('; ');
+            }
+        } catch (_) {}
         throw new Error(detail);
     }
     return res;
@@ -123,14 +133,137 @@ async function register(e) {
 
 function logout() {
     localStorage.removeItem('token');
+    localStorage.removeItem('folderId');
     token = null;
     location.reload();
 }
 
+// После входа: если была открыта папка - возвращаемся в неё, иначе показываем список папок
 async function showMainScreen() {
     document.getElementById('auth-screen').style.display = 'none';
+    await loadFolders();
+
+    const savedId = Number(localStorage.getItem('folderId'));
+    if (allFolders.some(f => f.id === savedId)) {
+        openFolder(savedId);
+    } else {
+        showFoldersScreen();
+    }
+}
+
+//Папки
+function showFoldersScreen() {
+    document.getElementById('main-screen').style.display = 'none';
+    document.getElementById('folders-screen').style.display = 'block';
+}
+
+async function loadFolders() {
+    document.getElementById('folders-error').classList.remove('active');
+    try {
+        const res = await apiFetch('/folders/');
+        allFolders = await res.json();
+        renderFolders();
+    } catch (error) {
+        const el = document.getElementById('folders-error');
+        el.textContent = error.message;
+        el.classList.add('active');
+    }
+}
+
+function renderFolders() {
+    const container = document.getElementById('folders-container');
+    container.innerHTML = '';
+
+    if (allFolders.length === 0) {
+        container.innerHTML = '<p class="text-center text-muted col-12">Папок пока нет. Создайте первую!</p>';
+        return;
+    }
+
+    // Как и у заметок: в onclick передаём только id, данные берём из allFolders
+    allFolders.forEach(folder => {
+        container.innerHTML += `
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card note-card folder-card h-100" onclick="openFolder(${folder.id})">
+                    <div class="card-body">
+                        <h5 class="card-title">${escapeHtml(folder.name)}</h5>
+                        <p class="folder-count">Заметок: ${folder.notes_count}</p>
+                    </div>
+                    <div class="card-footer bg-transparent border-0 d-flex justify-content-end gap-2">
+                        <button onclick="event.stopPropagation(); renameFolder(${folder.id})" class="btn btn-sm btn-outline-primary">Переименовать</button>
+                        <button onclick="event.stopPropagation(); deleteFolder(${folder.id})" class="btn btn-sm btn-outline-danger">Удалить</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+}
+
+async function createFolder() {
+    const name = prompt('Название новой папки:');
+    if (name === null || !name.trim()) return;
+
+    try {
+        await apiFetch('/folders/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+        });
+        await loadFolders();
+    } catch (error) {
+        alert('Ошибка: ' + error.message);
+    }
+}
+
+async function renameFolder(id) {
+    const folder = allFolders.find(f => f.id === id);
+    const name = prompt('Новое название папки:', folder.name);
+    if (name === null || !name.trim() || name.trim() === folder.name) return;
+
+    try {
+        await apiFetch(`/folders/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+        });
+        await loadFolders();
+    } catch (error) {
+        alert('Ошибка: ' + error.message);
+    }
+}
+
+async function deleteFolder(id) {
+    const folder = allFolders.find(f => f.id === id);
+    const warning = folder.notes_count
+        ? `Удалить папку «${folder.name}»? Вместе с ней удалятся заметки: ${folder.notes_count}. Это нельзя отменить.`
+        : `Удалить пустую папку «${folder.name}»?`;
+    if (!confirm(warning)) return;
+
+    try {
+        await apiFetch(`/folders/${id}`, { method: 'DELETE' });
+        await loadFolders();
+    } catch (error) {
+        alert('Ошибка: ' + error.message);
+    }
+}
+
+// Открыть папку: дальше работает обычный экран заметок, но только с заметками этой папки
+async function openFolder(id) {
+    const folder = allFolders.find(f => f.id === id);
+    currentFolder = { id: folder.id, name: folder.name };
+    localStorage.setItem('folderId', folder.id);
+
+    document.getElementById('folder-title').textContent = folder.name;
+    document.getElementById('searchInput').value = '';
+    document.getElementById('folders-screen').style.display = 'none';
     document.getElementById('main-screen').style.display = 'block';
     await loadNotes();
+}
+
+async function backToFolders() {
+    currentFolder = null;
+    localStorage.removeItem('folderId');
+    showFoldersScreen();
+    await loadFolders(); // обновляем счётчики заметок
 }
 
 async function loadNotes() {
@@ -138,8 +271,12 @@ async function loadNotes() {
     hideError();
 
     try {
-        // Заметки и граф (из него берём свободные связи) загружаем параллельно
-        const [notesRes, graphRes] = await Promise.all([apiFetch('/notes/'), apiFetch('/graph/')]);
+        // Заметки и граф открытой папки (из графа берём свободные связи) загружаем параллельно
+        const folderParam = `?folder_id=${currentFolder.id}`;
+        const [notesRes, graphRes] = await Promise.all([
+            apiFetch(`/notes/${folderParam}`),
+            apiFetch(`/graph/${folderParam}`)
+        ]);
         allNotes = await notesRes.json();
         const graph = await graphRes.json();
         allEdges = graph.edges;
@@ -401,11 +538,13 @@ async function saveNote() {
     try {
         const path = id ? `/notes/${id}` : '/notes/';
         const method = id ? 'PUT' : 'POST';
+        // Новая заметка создаётся в открытой папке; при изменении папка не меняется
+        const body = id ? { title, content, parent_id } : { title, content, parent_id, folder_id: currentFolder.id };
 
         await apiFetch(path, {
             method: method,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title, content, parent_id })
+            body: JSON.stringify(body)
         });
 
         modal.hide();

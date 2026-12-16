@@ -40,12 +40,23 @@ class User(Base):
     notes = relationship("Note", back_populates="owner")
 
 
+class Folder(Base):
+    """Папка (проект) с заметками. У каждой папки свой отдельный граф."""
+    __tablename__ = "folders"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String)
+    owner_id = Column(Integer, ForeignKey("users.id"), index=True)
+    __table_args__ = (UniqueConstraint("owner_id", "name"),)  # у одного пользователя имена папок не повторяются
+
+
 class Note(Base):
     __tablename__ = "notes"
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, index=True)
     content = Column(Text, nullable=True)
     owner_id = Column(Integer, ForeignKey("users.id"), index=True)
+    # Папка, в которой лежит заметка (задаётся при создании и потом не меняется)
+    folder_id = Column(Integer, ForeignKey("folders.id"), nullable=False, index=True)
     # Главная (родительская) заметка: из этого поля строится дерево «главная → подзаметки»
     parent_id = Column(Integer, ForeignKey("notes.id"), nullable=True, index=True)
     owner = relationship("User", back_populates="notes")
@@ -77,10 +88,14 @@ class Token(BaseModel):
     token_type: str
 
 
-class NoteCreate(BaseModel):
+class NoteUpdate(BaseModel):
     title: str
     content: Optional[str] = None
     parent_id: Optional[int] = None  # id главной заметки или null
+
+
+class NoteCreate(NoteUpdate):
+    folder_id: int  # папку указываем только при создании
 
 
 class NoteResponse(NoteCreate):
@@ -89,6 +104,15 @@ class NoteResponse(NoteCreate):
 
     class Config:
         from_attributes = True
+
+
+class FolderCreate(BaseModel):
+    name: str
+
+
+class FolderResponse(FolderCreate):
+    id: int
+    notes_count: int = 0
 
 
 class LinkCreate(BaseModel):
@@ -171,8 +195,24 @@ def get_own_note(db: Session, note_id: int, user: User) -> Optional[Note]:
     return db.query(Note).filter(Note.id == note_id, Note.owner_id == user.id).first()
 
 
-def check_parent(db: Session, note_id: Optional[int], parent_id: Optional[int], user: User):
-    """Проверяет, что главную заметку можно назначить: она своя, не сама заметка и не создаёт цикл."""
+def get_own_folder(db: Session, folder_id: int, user: User) -> Optional[Folder]:
+    """Папка с таким id, если она принадлежит пользователю, иначе None."""
+    return db.query(Folder).filter(Folder.id == folder_id, Folder.owner_id == user.id).first()
+
+
+def check_folder_name(db: Session, name: str, user: User, folder_id: Optional[int] = None) -> str:
+    """Имя папки не пустое и не совпадает с другой папкой пользователя. Возвращает имя без пробелов по краям."""
+    name = name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Название папки не может быть пустым!")
+    same = db.query(Folder).filter(Folder.owner_id == user.id, Folder.name == name, Folder.id != folder_id).first()
+    if same:
+        raise HTTPException(status_code=400, detail="Папка с таким названием уже есть")
+    return name
+
+
+def check_parent(db: Session, note_id: Optional[int], folder_id: int, parent_id: Optional[int], user: User):
+    """Проверяет, что главную заметку можно назначить: она своя, из той же папки, не сама заметка и не создаёт цикл."""
     if parent_id is None:
         return
     if parent_id == note_id:
@@ -181,6 +221,8 @@ def check_parent(db: Session, note_id: Optional[int], parent_id: Optional[int], 
     parent = get_own_note(db, parent_id, user)
     if parent is None:
         raise HTTPException(status_code=404, detail="Главная заметка не найдена")
+    if parent.folder_id != folder_id:
+        raise HTTPException(status_code=400, detail="Главная заметка должна быть в той же папке")
 
     # Идём вверх по цепочке главных заметок: если встретим саму заметку — получится цикл (A → B → A)
     current = parent
@@ -201,6 +243,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def no_cache_for_frontend(request, call_next):
+    # Без этого браузер может взять старый HTML/JS/CSS из кэша и не увидеть обновления фронта.
+    # "no-cache" не запрещает кэш, а заставляет каждый раз сверяться с сервером (если файл не менялся — ответ 304).
+    response = await call_next(request)
+    if request.url.path.endswith((".html", ".js", ".css")):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
 
 @app.get("/")
 def root():
@@ -231,13 +283,65 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     return {"access_token": access_token, "token_type": "bearer"}
 
 
+# Папки
+@app.get("/folders/", response_model=List[FolderResponse])
+def read_folders(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    folders = db.query(Folder).filter(Folder.owner_id == current_user.id).order_by(Folder.name).all()
+    return [
+        {"id": f.id, "name": f.name, "notes_count": db.query(Note).filter(Note.folder_id == f.id).count()}
+        for f in folders
+    ]
+
+
+@app.post("/folders/", response_model=FolderResponse, status_code=201)
+def create_folder(folder: FolderCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    name = check_folder_name(db, folder.name, current_user)
+    db_folder = Folder(name=name, owner_id=current_user.id)
+    db.add(db_folder)
+    db.commit()
+    db.refresh(db_folder)
+    return {"id": db_folder.id, "name": db_folder.name, "notes_count": 0}
+
+
+@app.put("/folders/{folder_id}", response_model=FolderResponse)
+def rename_folder(folder_id: int, folder: FolderCreate, db: Session = Depends(get_db),
+                  current_user: User = Depends(get_current_user)):
+    db_folder = get_own_folder(db, folder_id, current_user)
+    if db_folder is None:
+        raise HTTPException(status_code=404, detail="Папка не найдена")
+    db_folder.name = check_folder_name(db, folder.name, current_user, folder_id)
+    db.commit()
+    count = db.query(Note).filter(Note.folder_id == folder_id).count()
+    return {"id": db_folder.id, "name": db_folder.name, "notes_count": count}
+
+
+@app.delete("/folders/{folder_id}", status_code=204)
+def delete_folder(folder_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    db_folder = get_own_folder(db, folder_id, current_user)
+    if db_folder is None:
+        raise HTTPException(status_code=404, detail="Папка не найдена")
+
+    # Удаляем папку вместе со всеми её заметками и их связями
+    note_ids = [n.id for n in db.query(Note.id).filter(Note.folder_id == folder_id).all()]
+    db.query(NoteLink).filter(or_(NoteLink.source_id.in_(note_ids), NoteLink.target_id.in_(note_ids))) \
+        .delete(synchronize_session=False)
+    db.query(Note).filter(Note.folder_id == folder_id).delete(synchronize_session=False)
+    db.delete(db_folder)
+    db.commit()
+    return None
+
+
+# Заметки
 @app.post("/notes/", response_model=NoteResponse, status_code=201)
 def create_note(note: NoteCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if not note.title.strip():
         raise HTTPException(status_code=400, detail="Заголовок не может быть пустым!")
-    check_parent(db, None, note.parent_id, current_user)
+    if get_own_folder(db, note.folder_id, current_user) is None:
+        raise HTTPException(status_code=404, detail="Папка не найдена")
+    check_parent(db, None, note.folder_id, note.parent_id, current_user)
 
-    db_note = Note(title=note.title, content=note.content, parent_id=note.parent_id, owner_id=current_user.id)
+    db_note = Note(title=note.title, content=note.content, parent_id=note.parent_id,
+                   folder_id=note.folder_id, owner_id=current_user.id)
     db.add(db_note)
     db.commit()
     db.refresh(db_note)
@@ -245,16 +349,20 @@ def create_note(note: NoteCreate, db: Session = Depends(get_db), current_user: U
 
 
 @app.get("/notes/", response_model=List[NoteResponse])
-def read_notes(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    notes = db.query(Note).filter(Note.owner_id == current_user.id).all()
-    return notes
+def read_notes(folder_id: Optional[int] = None, db: Session = Depends(get_db),
+               current_user: User = Depends(get_current_user)):
+    # ?folder_id=… — только заметки этой папки; без параметра — все заметки пользователя
+    query = db.query(Note).filter(Note.owner_id == current_user.id)
+    if folder_id is not None:
+        query = query.filter(Note.folder_id == folder_id)
+    return query.all()
 
 
 # 6.Обновление заметк
 @app.put("/notes/{note_id}", response_model=NoteResponse)
 def update_note(
         note_id: int,
-        note: NoteCreate,
+        note: NoteUpdate,
         db: Session = Depends(get_db),
         current_user: User = Depends(get_current_user)
 ):
@@ -269,9 +377,9 @@ def update_note(
 
     if not note.title.strip():
         raise HTTPException(status_code=400, detail="Заголовок не может быть пустым!")
-    check_parent(db, note_id, note.parent_id, current_user)
+    check_parent(db, note_id, db_note.folder_id, note.parent_id, current_user)
 
-    # PUT заменяет заметку целиком: если parent_id не передан, связь с главной заметкой снимается
+    # PUT заменяет заметку целиком (кроме папки — её не меняем): если parent_id не передан, связь с главной заметкой снимается
     db_note.title = note.title
     db_note.content = note.content
     db_note.parent_id = note.parent_id
@@ -309,8 +417,12 @@ def delete_note(
 def create_link(link: LinkCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if link.source_id == link.target_id:
         raise HTTPException(status_code=400, detail="Нельзя связать заметку саму с собой")
-    if get_own_note(db, link.source_id, current_user) is None or get_own_note(db, link.target_id, current_user) is None:
+    source = get_own_note(db, link.source_id, current_user)
+    target = get_own_note(db, link.target_id, current_user)
+    if source is None or target is None:
         raise HTTPException(status_code=404, detail="Заметка не найдена")
+    if source.folder_id != target.folder_id:
+        raise HTTPException(status_code=400, detail="Связывать можно только заметки из одной папки")
 
     # Связь двусторонняя: A—B и B—A считаем одной и той же связью
     exists = db.query(NoteLink).filter(or_(
@@ -339,9 +451,16 @@ def delete_link(link_id: int, db: Session = Depends(get_db), current_user: User 
 
 # 9.Граф: все заметки пользователя (узлы) и связи между ними (рёбра)
 @app.get("/graph/", response_model=GraphResponse)
-def read_graph(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    notes = db.query(Note).filter(Note.owner_id == current_user.id).all()
-    links = db.query(NoteLink).filter(NoteLink.owner_id == current_user.id).all()
+def read_graph(folder_id: Optional[int] = None, db: Session = Depends(get_db),
+               current_user: User = Depends(get_current_user)):
+    # ?folder_id=… — граф одной папки; без параметра — все заметки пользователя
+    query = db.query(Note).filter(Note.owner_id == current_user.id)
+    if folder_id is not None:
+        query = query.filter(Note.folder_id == folder_id)
+    notes = query.all()
+    note_ids = [n.id for n in notes]
+    # Связи бывают только внутри одной папки, поэтому достаточно взять связи, которые начинаются в её заметках
+    links = db.query(NoteLink).filter(NoteLink.owner_id == current_user.id, NoteLink.source_id.in_(note_ids)).all()
 
     nodes = [{"id": n.id, "title": n.title, "parent_id": n.parent_id} for n in notes]
     edges = [{"source": n.parent_id, "target": n.id, "type": "parent"} for n in notes if n.parent_id is not None]
