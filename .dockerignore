@@ -1,0 +1,11 @@
+# Не копировать в образ секреты, базу и служебные файлы
+.env
+notes.db
+data/
+.git
+.gitignore
+.idea
+venv/
+__pycache__/
+*.pyc
+*.md

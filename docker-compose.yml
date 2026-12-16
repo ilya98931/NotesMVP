@@ -1,12 +1,13 @@
-version: '3.8'
-
 services:
   app:
     build: .
     ports:
       - "8000:8000"
     volumes:
-      - ./notes.db:/app/notes.db
+      # Папка с базой: если её нет, Docker создаст пустую папку, а notes.db внутри создаст само приложение
+      - ./data:/app/data
+    environment:
+      - DATABASE_URL=sqlite:////app/data/notes.db
     restart: unless-stopped
     env_file:
       - .env

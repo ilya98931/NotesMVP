@@ -2,9 +2,12 @@ FROM python:3.13-slim
 
 WORKDIR /app
 
-COPY . .
+# Сначала только зависимости: этот слой кэшируется и не пересобирается при изменении кода
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-RUN pip install --no-cache-dir fastapi uvicorn sqlalchemy pydantic python-multipart bcrypt python-jose[cryptography] python-dotenv
+COPY main.py .
+COPY static ./static
 
 EXPOSE 8000
 

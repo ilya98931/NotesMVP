@@ -1,5 +1,6 @@
 .env
 notes.db
+data/
 __pycache__/
 venv/
 *.pyc
