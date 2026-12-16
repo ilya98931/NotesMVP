@@ -16,10 +16,17 @@ from dotenv import load_dotenv
 load_dotenv()
 SECRET_KEY = os.getenv("SECRET_KEY", "dev_fallback_key")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))  # сколько минут живёт токен
 
-# База данных
-SQLALCHEMY_DATABASE_URL = "sqlite:///./notes.db"
+# Откуда разрешены запросы к API (через запятую). Нужно, когда фронт открыт с другого адреса (GitHub Pages).
+# Если фронт отдаёт сам uvicorn (localhost, телефон по IP), это тот же адрес, и CORS не нужен.
+CORS_ORIGINS = os.getenv(
+    "CORS_ORIGINS",
+    "https://ilya98931.github.io,http://localhost:8000,http://127.0.0.1:8000"
+).split(",")
+
+# База данных. В Docker путь задаётся переменной DATABASE_URL (база лежит в смонтированной папке /app/data)
+SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./notes.db")
 engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
@@ -162,7 +169,7 @@ def get_password_hash(password: str) -> str:
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
-    expire = datetime.utcnow() + (expires_delta or timedelta(minutes=15))
+    expire = datetime.utcnow() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
@@ -238,8 +245,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  #Разрешаем запросы с любого источника
-    allow_credentials=True,
+    allow_origins=CORS_ORIGINS,  # только адреса из настройки CORS_ORIGINS
     allow_methods=["*"],
     allow_headers=["*"],
 )

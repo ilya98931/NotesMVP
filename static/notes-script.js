@@ -1,5 +1,3 @@
-const API_URL = window.location.origin;
-
 let token = localStorage.getItem('token');
 let modal;
 let allFolders = []; // папки пользователя: [{id, name, notes_count}]
