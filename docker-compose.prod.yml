@@ -1,0 +1,24 @@
+# Запуск на сервере: приложение + Caddy (HTTPS).
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# В .env нужны SECRET_KEY и DOMAIN (например notesmvp.duckdns.org).
+services:
+  app:
+    # Наружу приложение не открываем: к нему ходит только Caddy
+    ports: !reset []
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data  # сертификаты, чтобы не получать их заново при перезапуске
+    environment:
+      - DOMAIN=${DOMAIN}  # Caddy нужен только домен, секреты приложения ему не передаём
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
