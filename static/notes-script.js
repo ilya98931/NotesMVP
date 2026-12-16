@@ -376,18 +376,36 @@ function setView(view) {
 }
 
 //Граф связей (библиотека vis-network)
+// Положения узлов, которые расставил пользователь: {id заметки: {x, y}}. Хранятся в браузере (localStorage),
+// поэтому после перезагрузки страницы граф выглядит так же. id заметок уникальны, поэтому одна запись на все папки.
+function loadSavedPositions() {
+    try { return JSON.parse(localStorage.getItem('graphPositions')) || {}; } catch (_) { return {}; }
+}
+
+function savePositions() {
+    const saved = loadSavedPositions();
+    Object.assign(saved, network.getPositions());
+    localStorage.setItem('graphPositions', JSON.stringify(saved));
+}
+
+let graphFolderId = null; // для какой папки граф уже нарисован (чтобы не сбрасывать масштаб внутри одной папки)
+
 function renderGraph() {
-    // Запоминаем, где стояли узлы, чтобы после сохранения заметки граф не "перемешивался"
-    const positions = network ? network.getPositions() : {};
+    // Где стоят узлы - берём только сохранённое в браузере (сохраняется после раскладки и после каждого перетаскивания).
+    // Положения "с экрана" брать нельзя: там есть и узлы, которые ещё ни разу не раскладывались
+    const positions = loadSavedPositions();
+    // Новые узлы (без сохранённого места) расставляет "физика"; узлы, которые уже стоят на месте, при этом закреплены
+    const needsLayout = allNotes.some(note => !positions[note.id]);
 
     graphNodes = new vis.DataSet(allNotes.map(note => {
         const hasChildren = getChildren(note.id).length > 0;
+        const pos = positions[note.id];
         return {
             id: note.id,
             label: note.title,
             title: note.content ? note.content.slice(0, 200) : note.title, // всплывающая подсказка
             size: hasChildren ? 22 : 14, // главные заметки крупнее
-            ...(positions[note.id] || {}) // x, y - прежнее положение узла
+            ...(pos ? { x: pos.x, y: pos.y, fixed: needsLayout } : {})
         };
     }));
 
@@ -396,14 +414,25 @@ function renderGraph() {
         : { id: `l${i}`, from: edge.source, to: edge.target, dashes: true, color: { color: '#0d6efd' } }
     ));
 
+    // Масштаб и сдвиг подгоняем под граф только при открытии папки; дальше вид не трогаем
+    const sameFolder = network && graphFolderId === currentFolder.id;
+    const view = sameFolder ? { position: network.getViewPosition(), scale: network.getScale() } : null;
+    graphFolderId = currentFolder.id;
+
     const options = {
         nodes: {
-            shape: 'dot',
+            shape: 'square',
             color: { background: '#6ea8fe', border: '#0d6efd' },
             font: { size: 14, color: '#1a1a1a' }
         },
         edges: { width: 2, smooth: false },
-        physics: { solver: 'forceAtlas2Based', stabilization: { iterations: 150 } },
+        // "Физика" (притяжение/отталкивание узлов) работает только для первой раскладки, потом выключается,
+        // иначе перетащенный узел "пружинит" обратно к соседям
+        physics: {
+            enabled: needsLayout,
+            solver: 'forceAtlas2Based',
+            stabilization: { iterations: 150, fit: !view }
+        },
         interaction: { hover: true, tooltipDelay: 300 }
     };
 
@@ -413,8 +442,31 @@ function renderGraph() {
         network.on('click', params => {
             if (params.nodes.length) editNote(params.nodes[0]);
         });
+        // Узел перетащили - запоминаем, куда
+        network.on('dragEnd', params => {
+            if (params.nodes.length) savePositions();
+        });
+        // Первая раскладка закончилась: выключаем физику, снимаем закрепление и запоминаем положения
+        network.on('stabilizationIterationsDone', () => {
+            network.setOptions({ physics: { enabled: false } });
+            graphNodes.update(graphNodes.getIds().map(id => ({ id, fixed: false })));
+            savePositions();
+        });
     } else {
+        // Сначала подставляем новые данные с выключенной физикой, и только потом (если нужно) запускаем раскладку.
+        // Если включить физику раньше, vis-network начнёт раскладывать ещё старые узлы
+        network.setOptions({ ...options, physics: { ...options.physics, enabled: false } });
         network.setData({ nodes: graphNodes, edges });
+        if (needsLayout) {
+            network.setOptions({ physics: { enabled: true } });
+            network.stabilize(150);
+        }
+    }
+
+    if (view) {
+        network.moveTo({ position: view.position, scale: view.scale, animation: false });
+    } else if (!needsLayout) {
+        network.fit({ animation: false }); // все узлы уже на своих местах - просто показываем граф целиком
     }
     highlightGraph();
 }
