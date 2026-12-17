@@ -36,9 +36,24 @@ document.addEventListener('DOMContentLoaded', () => {
     //поиск
     document.getElementById('searchInput').addEventListener('input', filterNotes);
 
+    // Окна: форма папки, клик по затемнённому фону закрывает окно
+    document.getElementById('folder-form').addEventListener('submit', submitFolderDialog);
+    document.querySelectorAll('dialog').forEach(dialog => {
+        dialog.addEventListener('click', (e) => {
+            if (e.target === dialog) dialog.close(); // клик мимо содержимого окна
+        });
+    });
+    // Окно «Регистрация успешна» закрыли (кнопкой, Esc или кликом мимо) - переходим ко входу
+    document.getElementById('register-dialog').addEventListener('close', () => {
+        document.querySelector('[data-tab="login"]').click();
+        document.getElementById('login-username').value = document.getElementById('registered-name').textContent;
+        document.getElementById('login-password').focus();
+    });
+
     //Горячие клавиши для раскрытой заметки. e.code, а не e.key - чтобы Ctrl+S работал и в русской раскладке
     document.addEventListener('keydown', (e) => {
-        if (editingId === null) return;
+        // Пока открыто окно, клавиши относятся к нему (Esc закрывает окно сам), а не к заметке
+        if (editingId === null || document.querySelector('dialog[open]')) return;
         if (e.key === 'Escape') {
             closeEditor();
         }
@@ -128,9 +143,10 @@ async function register(e) {
 
         if (!res.ok) throw new Error('Пользователь уже существует');
 
-        alert('Регистрация успешна! Теперь войдите.');
-        document.querySelector('[data-tab="login"]').click();
-        document.getElementById('login-username').value = username;
+        // Показываем окно; переход ко входу - когда его закроют (обработчик 'close' в DOMContentLoaded)
+        document.getElementById('registerForm').reset();
+        document.getElementById('registered-name').textContent = username;
+        document.getElementById('register-dialog').showModal();
     } catch (error) {
         showAuthError(error.message);
     }
@@ -214,42 +230,69 @@ function renderFolders() {
     }).join('');
 }
 
-async function createFolder() {
-    const name = prompt('Название новой папки:');
-    if (name === null || !name.trim()) return;
+// Окно папки одно и для создания, и для переименования
+let folderDialogId = null; // null - создаём новую папку, число - переименовываем папку с этим id
 
-    try {
-        const res = await apiFetch('/folders/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name })
-        });
-        const folder = await res.json();
-        await loadFolders();
-        openFolder(folder.id); // сразу открываем новую папку
-    } catch (error) {
-        alert('Ошибка: ' + error.message);
-    }
+function createFolder() {
+    openFolderDialog(null);
 }
 
-async function renameFolder(id) {
-    const folder = allFolders.find(f => f.id === id);
-    const name = prompt('Новое название папки:', folder.name);
-    if (name === null || !name.trim() || name.trim() === folder.name) return;
+function renameFolder(id) {
+    openFolderDialog(id);
+}
+
+function openFolderDialog(id) {
+    folderDialogId = id;
+    const folder = id ? allFolders.find(f => f.id === id) : null;
+    document.getElementById('folder-dialog-title').textContent = folder ? 'Переименовать папку' : 'Новая папка';
+    document.getElementById('folder-dialog-submit').textContent = folder ? 'Сохранить' : 'Создать';
+    document.getElementById('folder-dialog-error').classList.remove('active');
+    const input = document.getElementById('folder-name');
+    input.value = folder ? folder.name : '';
+    document.getElementById('folder-dialog').showModal();
+    input.select();
+}
+
+function closeDialog(id) {
+    document.getElementById(id).close();
+}
+
+async function submitFolderDialog(e) {
+    e.preventDefault();
+    const id = folderDialogId;
+    const name = document.getElementById('folder-name').value.trim();
+    const errorEl = document.getElementById('folder-dialog-error');
+
+    if (!name) {
+        errorEl.textContent = 'Введите название папки';
+        errorEl.classList.add('active');
+        return;
+    }
+    const folder = id ? allFolders.find(f => f.id === id) : null;
+    if (folder && name === folder.name) { // название не изменилось - просто закрываем
+        closeDialog('folder-dialog');
+        return;
+    }
 
     try {
-        await apiFetch(`/folders/${id}`, {
-            method: 'PUT',
+        const res = await apiFetch(id ? `/folders/${id}` : '/folders/', {
+            method: id ? 'PUT' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name })
         });
+        closeDialog('folder-dialog');
         await loadFolders();
-        if (currentFolder && currentFolder.id === id) {
-            currentFolder.name = name.trim();
-            document.getElementById('folder-title').textContent = currentFolder.name;
+        if (!id) {
+            const created = await res.json();
+            openFolder(created.id); // сразу открываем новую папку
+        } else if (currentFolder && currentFolder.id === id) {
+            currentFolder.name = name;
+            document.getElementById('folder-title').textContent = name;
         }
     } catch (error) {
-        alert('Ошибка: ' + error.message);
+        // Ошибку (например, «такая папка уже есть») показываем прямо в окне, чтобы можно было исправить название
+        errorEl.textContent = error.message;
+        errorEl.classList.add('active');
     }
 }
 
