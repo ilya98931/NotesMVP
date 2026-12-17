@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="notes-style.css?v=14">
+    <link rel="stylesheet" href="notes-style.css?v=15">
 </head>
 <body>
 
@@ -163,9 +163,37 @@
     </div>
 </div>
 
+<!-- окно «Новая папка» (та же форма для переименования) -->
+<dialog id="folder-dialog" class="dialog" aria-labelledby="folder-dialog-title">
+    <form id="folder-form" class="dialog-body" novalidate>
+        <h2 id="folder-dialog-title" class="dialog-title">Новая папка</h2>
+        <div class="field">
+            <label for="folder-name">Название</label>
+            <input type="text" id="folder-name" class="input" autocomplete="off" placeholder="Например, Курсовая работа">
+        </div>
+        <div id="folder-dialog-error" class="error-alert" role="alert"></div>
+        <div class="dialog-actions">
+            <button type="button" onclick="closeDialog('folder-dialog')" class="btn btn-ghost">Отмена</button>
+            <button type="submit" id="folder-dialog-submit" class="btn btn-primary">Создать</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- окно после успешной регистрации -->
+<dialog id="register-dialog" class="dialog" aria-labelledby="register-dialog-title">
+    <div class="dialog-body dialog-center">
+        <span class="dialog-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </span>
+        <h2 id="register-dialog-title" class="dialog-title">Регистрация успешна</h2>
+        <p>Аккаунт <b id="registered-name"></b> создан. Теперь войдите.</p>
+        <button type="button" onclick="closeDialog('register-dialog')" class="btn btn-primary" autofocus>Войти</button>
+    </div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
-<script src="config.js?v=14" defer></script>
-<script src="theme.js?v=14" defer></script>
-<script src="notes-script.js?v=14" defer></script>
+<script src="config.js?v=15" defer></script>
+<script src="theme.js?v=15" defer></script>
+<script src="notes-script.js?v=15" defer></script>
 </body>
 </html>
