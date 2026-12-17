@@ -1,6 +1,9 @@
 from fastapi import FastAPI, HTTPException, Depends, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse
+import html
 from pydantic import BaseModel
 from sqlalchemy import create_engine, Column, Integer, String, Text, ForeignKey, UniqueConstraint, or_
 from sqlalchemy.orm import declarative_base, sessionmaker, Session, relationship
@@ -239,7 +242,8 @@ def check_parent(db: Session, note_id: Optional[int], folder_id: int, parent_id:
         current = db.get(Note, current.parent_id)
 
 # 5.API эндпоинты
-app = FastAPI(title="MVP Заметки API (с JWT)", version="2.0")
+# docs_url=None: стандартную страницу Swagger заменяем своей (ниже), чтобы добавить кнопку «Назад к приложению»
+app = FastAPI(title="MVP Заметки API (с JWT)", version="2.0", docs_url=None)
 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -263,6 +267,29 @@ async def no_cache_for_frontend(request, call_next):
 @app.get("/")
 def root():
     return {"message": "Добро пожаловать. Используй /docs для тестирования."}
+
+
+@app.get("/docs", include_in_schema=False)
+def swagger_docs(back: str = ""):
+    """Swagger UI с кнопкой возврата в приложение.
+
+    Страница «О проекте» открывает /docs?back=<свой адрес>. Возвращаем только на свои адреса:
+    относительный путь или сайт из CORS_ORIGINS — иначе по чужой ссылке кнопка вела бы на посторонний сайт.
+    """
+    # «//сайт» и «/\сайт» браузер понимает как адрес чужого сайта, поэтому их не пропускаем
+    allowed = "\\" not in back and (
+        (back.startswith("/") and not back.startswith("//"))
+        or any(back.startswith(origin.rstrip("/") + "/") for origin in CORS_ORIGINS)
+    )
+    back_url = back if allowed else "/about.html"
+
+    page = get_swagger_ui_html(openapi_url=app.openapi_url, title=f"{app.title} - Swagger UI")
+    back_bar = (
+        '<div style="padding:12px 20px;border-bottom:1px solid #e9ecef;font-family:sans-serif">'
+        f'<a href="{html.escape(back_url, quote=True)}" style="color:#0d6efd;text-decoration:none;font-weight:600">'
+        '← Назад к приложению</a></div>'
+    )
+    return HTMLResponse(page.body.decode().replace("<body>", "<body>" + back_bar, 1))
 
 
 @app.post("/register/", status_code=201)
