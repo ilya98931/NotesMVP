@@ -336,3 +336,55 @@ body {
         min-height: 320px;
     }
 }
+/* Страница «О проекте» */
+.about-card {
+    border: 1px solid #e9ecef;
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.about-card .card-body {
+    padding: 24px;
+}
+
+.about-card .card-title {
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+.about-name {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.about-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.about-tags .badge {
+    background: #e7f1ff;
+    color: #0a58ca;
+    font-weight: 500;
+    font-size: 0.9rem;
+    padding: 6px 10px;
+}
+
+.about-contacts dt {
+    font-weight: 600;
+    margin-top: 12px;
+}
+
+.about-contacts dd {
+    margin-bottom: 0;
+    word-break: break-all;
+}
+
+
+@media (max-width: 576px) {
+    .about-card .card-body {
+        padding: 16px;
+    }
+}
