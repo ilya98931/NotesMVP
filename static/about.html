@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>О проекте — MVP Заметки</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="notes-style.css?v=11">
+    <link rel="stylesheet" href="notes-style.css?v=12">
 </head>
 <body>
 
@@ -66,8 +66,6 @@
                     <p class="text-muted">Студент РТУ МИРЭА. Проект сделан в рамках учебной практики.</p>
 
                     <dl class="about-contacts">
-                        <dt>GitHub</dt>
-                        <dd><a href="https://github.com/ilya98931" target="_blank" rel="noopener">github.com/ilya98931</a></dd>
                         <dt>Почта</dt>
                         <dd><a href="mailto:ilyahagew@gmail.com">ilyahagew@gmail.com</a></dd>
                     </dl>
@@ -76,47 +74,14 @@
         </div>
     </div>
 
-    <!-- список эндпоинтов -->
-    <div class="card about-card mt-4">
-        <div class="card-body">
-            <h3 class="card-title">Эндпоинты API</h3>
-            <p class="text-muted">
-                Все запросы, кроме регистрации и входа, требуют заголовок <code>Authorization: Bearer &lt;токен&gt;</code>.
-                Попробовать запросы можно в <a id="api-docs-link-2" href="#" target="_blank" rel="noopener">Swagger</a>.
-            </p>
-            <div class="table-responsive">
-                <table class="table table-sm align-middle endpoints-table">
-                    <thead>
-                    <tr><th>Метод</th><th>Путь</th><th>Что делает</th></tr>
-                    </thead>
-                    <tbody>
-                    <tr><td><span class="method post">POST</span></td><td><code>/register/</code></td><td>Регистрация</td></tr>
-                    <tr><td><span class="method post">POST</span></td><td><code>/login/</code></td><td>Вход, возвращает токен</td></tr>
-                    <tr><td><span class="method get">GET</span></td><td><code>/folders/</code></td><td>Список папок</td></tr>
-                    <tr><td><span class="method post">POST</span></td><td><code>/folders/</code></td><td>Создать папку</td></tr>
-                    <tr><td><span class="method put">PUT</span></td><td><code>/folders/{id}</code></td><td>Переименовать папку</td></tr>
-                    <tr><td><span class="method delete">DELETE</span></td><td><code>/folders/{id}</code></td><td>Удалить папку вместе с заметками</td></tr>
-                    <tr><td><span class="method get">GET</span></td><td><code>/notes/?folder_id=</code></td><td>Заметки папки</td></tr>
-                    <tr><td><span class="method post">POST</span></td><td><code>/notes/</code></td><td>Создать заметку</td></tr>
-                    <tr><td><span class="method put">PUT</span></td><td><code>/notes/{id}</code></td><td>Изменить заметку</td></tr>
-                    <tr><td><span class="method delete">DELETE</span></td><td><code>/notes/{id}</code></td><td>Удалить заметку</td></tr>
-                    <tr><td><span class="method post">POST</span></td><td><code>/links/</code></td><td>Связать две заметки</td></tr>
-                    <tr><td><span class="method delete">DELETE</span></td><td><code>/links/{id}</code></td><td>Удалить связь</td></tr>
-                    <tr><td><span class="method get">GET</span></td><td><code>/graph/?folder_id=</code></td><td>Узлы и связи для графа</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
 </div>
 
-<script src="config.js?v=11"></script>
+<script src="config.js?v=12"></script>
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         // Swagger находится на бэкенде: локально это тот же сервер, на GitHub Pages — адрес из config.js
         const docsUrl = `${API_URL}/docs`;
         document.getElementById('api-docs-link').href = docsUrl;
-        document.getElementById('api-docs-link-2').href = docsUrl;
     });
 </script>
 </body>

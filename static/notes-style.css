@@ -382,25 +382,6 @@ body {
     word-break: break-all;
 }
 
-.endpoints-table code {
-    white-space: nowrap;
-}
-
-.method {
-    display: inline-block;
-    min-width: 64px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-align: center;
-    color: #ffffff;
-}
-
-.method.get { background: #198754; }
-.method.post { background: #0d6efd; }
-.method.put { background: #fd7e14; }
-.method.delete { background: #dc3545; }
 
 @media (max-width: 576px) {
     .about-card .card-body {
