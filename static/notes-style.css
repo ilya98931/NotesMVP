@@ -658,6 +658,11 @@ div.vis-tooltip {
     background: var(--accentBg);
     color: var(--accentT);
 }
+.dialog-icon.danger { background: var(--dangerB); color: var(--danger); }
+.dialog-actions-wide { align-self: stretch; }
+.dialog-actions-wide .btn { flex: 1; }
+.btn-danger { background: var(--danger); color: var(--bg); }
+.btn-danger:hover { color: var(--bg); }
 @keyframes dialogIn {
     from { opacity: 0; transform: translateY(8px) scale(.97); }
     to { opacity: 1; transform: none; }
