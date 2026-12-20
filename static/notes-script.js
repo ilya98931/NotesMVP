@@ -257,6 +257,31 @@ function closeDialog(id) {
     document.getElementById(id).close();
 }
 
+// Окно подтверждения удаления. Возвращает true, если нажали «Удалить».
+// text - список кусков: строка выводится как есть, {bold: '...'} - жирным (название папки или заметки).
+// Названия вставляются как текст, а не HTML, поэтому теги в названии ничего не сломают
+function askDelete(title, text) {
+    const dialog = document.getElementById('confirm-dialog');
+    document.getElementById('confirm-dialog-title').textContent = title;
+    const p = document.getElementById('confirm-dialog-text');
+    p.textContent = '';
+    text.forEach(part => {
+        if (typeof part === 'string') {
+            p.append(part);
+        } else {
+            const b = document.createElement('b');
+            b.textContent = part.bold;
+            p.append(b);
+        }
+    });
+    dialog.returnValue = ''; // Esc и клик мимо окна не меняют returnValue - считаем это отменой
+    dialog.showModal();
+    document.getElementById('confirm-dialog-cancel').focus(); // по умолчанию безопасный вариант
+    return new Promise(resolve => {
+        dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true });
+    });
+}
+
 async function submitFolderDialog(e) {
     e.preventDefault();
     const id = folderDialogId;
@@ -298,10 +323,11 @@ async function submitFolderDialog(e) {
 
 async function deleteFolder(id) {
     const folder = allFolders.find(f => f.id === id);
-    const warning = folder.notes_count
-        ? `Удалить папку «${folder.name}»? Вместе с ней удалятся заметки: ${folder.notes_count}. Это нельзя отменить.`
-        : `Удалить пустую папку «${folder.name}»?`;
-    if (!confirm(warning)) return;
+    const count = folder.notes_count;
+    const text = count
+        ? ['Папка ', { bold: folder.name }, ` будет удалена вместе с ${plural(count, 'заметкой', 'заметками', 'заметками')} и их связями. Это нельзя отменить.`]
+        : ['Пустая папка ', { bold: folder.name }, ' будет удалена.'];
+    if (!(await askDelete('Удалить папку?', text))) return;
 
     try {
         await apiFetch(`/folders/${id}`, { method: 'DELETE' });
@@ -768,7 +794,13 @@ async function saveNote() {
 }
 
 async function deleteNote(id) {
-    if (!confirm('Удалить заметку? Подзаметки останутся, связи с ней удалятся.')) return;
+    const note = findNote(id);
+    const children = getChildren(id).length;
+    const links = getLinkedNotes(id).length;
+    const text = ['Заметка ', { bold: note ? note.title : '' }, ' будет удалена. Это нельзя отменить.'];
+    if (children) text.push(` Подзаметки (${children}) останутся и станут заметками верхнего уровня.`);
+    if (links) text.push(` Связи с другими заметками (${links}) удалятся.`);
+    if (!(await askDelete('Удалить заметку?', text))) return;
 
     try {
         await apiFetch(`/notes/${id}`, { method: 'DELETE' });
