@@ -1,0 +1,33 @@
+# Автотесты API (pytest) и проверка сборки Docker-образа.
+# Запускаются для каждого pull request, а перед публикацией сайта их вызывает pages.yml.
+name: Автотесты
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:       # вызов из pages.yml
+  workflow_dispatch:   # ручной запуск со вкладки Actions
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"   # как в Dockerfile
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Установить зависимости
+        run: pip install -r requirements-dev.txt
+
+      - name: Запустить автотесты
+        run: python -m pytest -v
+
+      - name: Проверить сборку Docker-образа
+        run: docker build -t notesmvp .

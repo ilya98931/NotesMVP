@@ -1,4 +1,5 @@
 # Публикация фронта (папка static/) на GitHub Pages при каждом изменении main.
+# Сначала запускаются автотесты: если они не прошли, сайт не публикуется.
 # Адрес сайта: https://ilya98931.github.io/NotesMVP/
 name: Публикация на GitHub Pages
 
@@ -17,7 +18,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   deploy:
+    needs: tests
     runs-on: ubuntu-latest
     environment:
       name: github-pages
