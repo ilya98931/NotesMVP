@@ -19,8 +19,9 @@
 ## Стек
 
 - Backend: Python, FastAPI, Uvicorn, SQLAlchemy, SQLite, Pydantic, JWT (python-jose), bcrypt.
-- Frontend: HTML, CSS, JavaScript без фреймворков, Bootstrap 5, vis-network (граф).
-- Запуск и деплой: Docker, Docker Compose, Caddy (HTTPS), GitHub Actions (публикация на GitHub Pages).
+- Frontend: HTML, CSS, JavaScript без фреймворков, vis-network (граф).
+- Запуск и деплой: Docker, Docker Compose, Caddy (HTTPS), GitHub Actions (автотесты и публикация на GitHub Pages).
+- Тесты: pytest, TestClient из FastAPI.
 
 ## Запуск на своём компьютере
 
@@ -66,6 +67,18 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
 Если телефон и компьютер в одной Wi-Fi сети, откройте на телефоне
 `http://<IP компьютера>:8000/notes-app.html`.
+
+## Автотесты
+
+Тесты API лежат в папке `tests/` и работают с временной базой, файл `notes.db` не меняется.
+
+```
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+GitHub Actions запускает их для каждого pull request и перед каждой публикацией сайта:
+если тест не прошёл, новая версия интерфейса не публикуется.
 
 ## Настройки (`.env`)
 
@@ -119,17 +132,19 @@ static/                 frontend (раздаётся сервером и пуб�
   notes-style.css       стили
   config.js             адрес API
 requirements.txt        зависимости Python
+requirements-dev.txt    зависимости для автотестов
+tests/                  автотесты API (pytest)
 Dockerfile              образ приложения
 docker-compose.yml      локальный запуск в Docker
 docker-compose.prod.yml запуск на сервере вместе с Caddy (HTTPS)
 deploy/Caddyfile        настройки Caddy
-.github/workflows/      публикация frontend на GitHub Pages
+.github/workflows/      автотесты и публикация frontend на GitHub Pages
 .env.example            пример настроек
 ```
 
 ## Как устроен деплой
 
-- Frontend: при каждом изменении ветки `main` GitHub Actions публикует папку `static/` на GitHub Pages.
+- Frontend: при каждом изменении ветки `main` GitHub Actions запускает автотесты и публикует папку `static/` на GitHub Pages.
 - Backend: работает на VPS (Ubuntu) в Docker. Перед приложением стоит Caddy, который принимает запросы
   по HTTPS и сам получает сертификат Let's Encrypt. Адрес сервера - бесплатный поддомен DuckDNS.
 - Запуск на сервере:

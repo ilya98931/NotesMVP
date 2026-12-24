@@ -4,6 +4,7 @@ data/
 __pycache__/
 venv/
 *.pyc
+.pytest_cache/
 # Локальные рабочие заметки
 CLAUDE.md
 ROADMAP.md
