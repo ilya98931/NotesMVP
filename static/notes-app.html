@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="notes-style.css?v=16">
+    <link rel="stylesheet" href="notes-style.css?v=17">
 </head>
 <body>
 
@@ -85,6 +85,7 @@
                     <button type="button" data-theme-value="quartz" aria-label="Тема «Кварц»" title="Кварц"><span class="gem gem-quartz"></span></button>
                     <button type="button" data-theme-value="lava" aria-label="Тема «Лава»" title="Лава"><span class="gem gem-lava"></span></button>
                 </div>
+                <a href="help.html" class="nav-link">Справка</a>
                 <a href="about.html" class="nav-link">О проекте</a>
                 <button type="button" onclick="logout()" class="btn btn-outline">Выйти</button>
             </nav>
@@ -194,6 +195,18 @@
     </form>
 </dialog>
 
+<!-- окно сообщения или ошибки (вместо alert); текст подставляет showNotice() -->
+<dialog id="notice-dialog" class="dialog" aria-labelledby="notice-dialog-title" aria-describedby="notice-dialog-text">
+    <form method="dialog" class="dialog-body dialog-center">
+        <span class="dialog-icon danger" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 6v7M12 17.5v.01"/></svg>
+        </span>
+        <h2 id="notice-dialog-title" class="dialog-title"></h2>
+        <p id="notice-dialog-text"></p>
+        <button type="submit" class="btn btn-primary" autofocus>Понятно</button>
+    </form>
+</dialog>
+
 <!-- окно после успешной регистрации -->
 <dialog id="register-dialog" class="dialog" aria-labelledby="register-dialog-title">
     <div class="dialog-body dialog-center">
@@ -207,8 +220,8 @@
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
-<script src="config.js?v=16" defer></script>
-<script src="theme.js?v=16" defer></script>
-<script src="notes-script.js?v=16" defer></script>
+<script src="config.js?v=17" defer></script>
+<script src="theme.js?v=17" defer></script>
+<script src="notes-script.js?v=17" defer></script>
 </body>
 </html>

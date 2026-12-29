@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Как пользоваться - Алмазная кирка</title>
+    <!-- Тему ставим сразу, до отрисовки страницы, иначе при загрузке мелькнёт тема по умолчанию -->
+    <script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'obsidian';</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="notes-style.css?v=17">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="notes-app.html" class="brand">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3l3 18M15 3l-3 18M6 3l3 6M18 3l-3 6"/></svg>
+            <span class="brand-name">Алмазная кирка</span>
+        </a>
+        <div class="theme-switch" role="group" aria-label="Тема оформления">
+            <button type="button" data-theme-value="obsidian" aria-label="Тема «Обсидиан»" title="Обсидиан"><span class="gem gem-obsidian"></span></button>
+            <button type="button" data-theme-value="quartz" aria-label="Тема «Кварц»" title="Кварц"><span class="gem gem-quartz"></span></button>
+            <button type="button" data-theme-value="lava" aria-label="Тема «Лава»" title="Лава"><span class="gem gem-lava"></span></button>
+        </div>
+    </div>
+</header>
+
+<main class="page">
+    <a href="notes-app.html">← К заметкам</a>
+    <h1 class="page-title">Как пользоваться</h1>
+
+    <div class="help-grid">
+        <section class="about-card">
+            <h2>Папки</h2>
+            <ul>
+                <li>Новая папка: кнопка «+» рядом с заголовком «Мои папки».</li>
+                <li>Нажмите на папку, чтобы открыть её заметки.</li>
+                <li>У открытой папки есть кнопки с карандашом (переименовать) и корзиной (удалить).</li>
+                <li>Вместе с папкой удаляются все её заметки. Отменить это нельзя.</li>
+            </ul>
+        </section>
+
+        <section class="about-card">
+            <h2>Заметки</h2>
+            <ul>
+                <li>Кнопка «+ Новая заметка» создаёт заметку в открытой папке. Заголовок обязателен.</li>
+                <li>Нажмите на карточку, чтобы открыть и изменить заметку.</li>
+                <li>Изменения записываются кнопкой «Сохранить». Если свернуть заметку без сохранения, они пропадут.</li>
+                <li>Поиск над списком ищет по заголовкам в открытой папке.</li>
+            </ul>
+        </section>
+
+        <section class="about-card">
+            <h2>Главная заметка и связи</h2>
+            <p>Заметки одной папки можно соединить двумя способами. Оба настраиваются в открытой заметке.</p>
+            <ul>
+                <li>
+                    <span class="legend-line"></span><b>Главная заметка</b> нужна, когда одна заметка входит в другую:
+                    «Математика» и её подзаметка «Интегралы». Главная заметка может быть только одна.
+                </li>
+                <li>
+                    <span class="legend-line legend-link"></span><b>Связь</b> соединяет равные заметки на близкую тему.
+                    Связей может быть сколько угодно. Добавить их можно после первого сохранения заметки.
+                </li>
+                <li>Если удалить главную заметку, её подзаметки останутся.</li>
+            </ul>
+        </section>
+
+        <section class="about-card">
+            <h2>Граф</h2>
+            <ul>
+                <li>Переключатель «Список / Граф» показывает заметки папки в виде схемы.</li>
+                <li>Сплошная линия со стрелкой ведёт от главной заметки к подзаметке, пунктир обозначает связь.</li>
+                <li>Нажмите на узел, чтобы открыть заметку.</li>
+                <li>Узлы можно перетаскивать. Их места запоминаются в этом браузере.</li>
+                <li>Колесо мыши или жест двумя пальцами меняет масштаб.</li>
+                <li>При поиске найденные заметки выделяются цветом, остальные бледнеют.</li>
+            </ul>
+        </section>
+
+        <section class="about-card">
+            <h2>Горячие клавиши</h2>
+            <p>Работают, когда заметка открыта.</p>
+            <ul>
+                <li><kbd>Ctrl + S</kbd> сохранить заметку</li>
+                <li><kbd>Esc</kbd> свернуть заметку без сохранения</li>
+            </ul>
+        </section>
+
+        <section class="about-card">
+            <h2>Темы</h2>
+            <p>Три ромба в шапке переключают оформление. Выбор запоминается в этом браузере.</p>
+            <ul>
+                <li>«Обсидиан»: тёмная</li>
+                <li>«Кварц»: светлая</li>
+                <li>«Лава»: тёмная в тёплых цветах</li>
+            </ul>
+        </section>
+    </div>
+</main>
+
+<script src="theme.js?v=17"></script>
+</body>
+</html>
