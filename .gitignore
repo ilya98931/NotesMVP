@@ -5,6 +5,8 @@ __pycache__/
 venv/
 *.pyc
 .pytest_cache/
+# Настройки IDE (PyCharm)
+.idea/
 # Локальные рабочие заметки
 CLAUDE.md
 ROADMAP.md
