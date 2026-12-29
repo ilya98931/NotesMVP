@@ -54,7 +54,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', (e) => {
         // Пока открыто окно, клавиши относятся к нему (Esc закрывает окно сам), а не к заметке
         if (editingId === null || document.querySelector('dialog[open]')) return;
-        if (e.key === 'Escape') {
+        // Esc в раскрытом выпадающем списке закрывает только сам список (фокус в нём стоит на пункте <option>)
+        if (e.key === 'Escape' && e.target.tagName !== 'OPTION') {
             closeEditor();
         }
         if (e.ctrlKey && e.code === 'KeyS') {
@@ -282,6 +283,17 @@ function askDelete(title, text) {
     });
 }
 
+// Окно сообщения вместо alert(). Возвращает Promise: он выполнится, когда окно закроют
+function showNotice(title, text) {
+    const dialog = document.getElementById('notice-dialog');
+    document.getElementById('notice-dialog-title').textContent = title;
+    document.getElementById('notice-dialog-text').textContent = text;
+    if (!dialog.open) dialog.showModal();
+    return new Promise(resolve => {
+        dialog.addEventListener('close', resolve, { once: true });
+    });
+}
+
 async function submitFolderDialog(e) {
     e.preventDefault();
     const id = folderDialogId;
@@ -338,7 +350,7 @@ async function deleteFolder(id) {
         await loadFolders();
         if (!currentFolder) openDefaultFolder();
     } catch (error) {
-        alert('Ошибка: ' + error.message);
+        showNotice('Не получилось', error.message);
     }
 }
 
@@ -746,7 +758,7 @@ async function addLink() {
         });
         await loadNotes(); // список перерисуется, введённый текст сохранится в черновике
     } catch (error) {
-        alert('Ошибка: ' + error.message);
+        showNotice('Не получилось', error.message);
     }
 }
 
@@ -755,7 +767,7 @@ async function removeLink(linkId) {
         await apiFetch(`/links/${linkId}`, { method: 'DELETE' });
         await loadNotes();
     } catch (error) {
-        alert('Ошибка: ' + error.message);
+        showNotice('Не получилось', error.message);
     }
 }
 
@@ -768,7 +780,7 @@ async function saveNote() {
     const parent_id = parentValue ? Number(parentValue) : null;
 
     if (!title) {
-        alert('Заголовок обязателен!');
+        await showNotice('Нужен заголовок', 'Введите заголовок, чтобы сохранить заметку.');
         document.getElementById('note-title').focus();
         return;
     }
@@ -789,7 +801,7 @@ async function saveNote() {
         draft = null;
         await loadNotes();
     } catch (error) {
-        alert('Ошибка: ' + error.message);
+        showNotice('Не получилось', error.message);
     }
 }
 
@@ -810,7 +822,7 @@ async function deleteNote(id) {
         }
         await loadNotes();
     } catch (error) {
-        alert('Ошибка: ' + error.message);
+        showNotice('Не получилось', error.message);
     }
 }
 

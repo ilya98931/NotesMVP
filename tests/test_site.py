@@ -2,8 +2,9 @@
 import pytest
 
 
-def test_frontend_is_served_without_cache(client):
-    response = client.get("/notes-app.html")
+@pytest.mark.parametrize("page", ["/notes-app.html", "/about.html", "/help.html"])
+def test_frontend_is_served_without_cache(client, page):
+    response = client.get(page)
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-cache"
 

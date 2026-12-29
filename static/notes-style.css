@@ -180,6 +180,45 @@ h1, h2, h3 { margin: 0; }
 .search-wrapper:focus-within { outline: none; border-color: var(--accent); }
 .input-dashed { border-style: dashed; background: transparent; color: var(--text2); }
 
+/* Выпадающие списки в цветах темы */
+select.input { cursor: pointer; }
+select.input:disabled { cursor: default; opacity: .6; }
+.input option { background: var(--surface2); color: var(--text); }
+/* Браузеры, которые умеют оформлять само меню списка (Chrome и Edge 135+).
+   В остальных останется обычный список с цветами из правила выше */
+@supports (appearance: base-select) {
+    select.input,
+    select.input::picker(select) { appearance: base-select; }
+    /* Стрелка всегда у правого края и лежит поверх названия, если оно не поместилось */
+    select.input { display: flex; align-items: center; position: relative; overflow: hidden; white-space: nowrap; }
+    select.input-dashed { background: var(--surface2); }
+    select.input::picker-icon {
+        position: absolute;
+        inset: 0 0 0 auto;
+        display: flex;
+        align-items: center;
+        padding: 0 12px 0 8px;
+        background: inherit;
+        color: var(--muted);
+    }
+    select.input::picker(select) {
+        max-width: min(320px, calc(100vw - 32px));
+        max-height: 300px;
+        margin: 4px 0;
+        padding: 6px;
+        border: 1px solid var(--border2);
+        border-radius: 12px;
+        background: var(--surface2);
+        box-shadow: 0 12px 40px var(--shadow);
+    }
+    .input option { min-height: 38px; padding: 6px 10px; border-radius: 8px; white-space: normal; word-break: break-word; }
+    .input option:hover,
+    .input option:focus-visible { outline: none; background: var(--active); }
+    .input option:checked { background: var(--accentBg); color: var(--accentT); }
+    .input option:checked:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .input option::checkmark { color: var(--accent); }
+}
+
 input::placeholder,
 textarea::placeholder { color: var(--faint); }
 
@@ -538,6 +577,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 .editor-side {
     flex: 1 1 280px;
+    min-width: 0;
     padding: 22px 24px;
     background: var(--surface2);
     border-left: 1px solid var(--line);
@@ -626,6 +666,20 @@ div.vis-tooltip {
 .about-contacts dd { margin: 0; word-break: break-all; }
 .about-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 
+/* ===== Страница «Как пользоваться» ===== */
+.help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 20px; }
+.help-grid .about-card li + li { margin-top: 6px; }
+.help-grid .about-card ul { line-height: 1.6; }
+.help-grid .legend-line { vertical-align: middle; margin-right: 6px; }
+kbd {
+    padding: 2px 8px;
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    background: var(--chip);
+    font: 600 13px Inter, sans-serif;
+    white-space: nowrap;
+}
+
 /* ===== Окна (элемент <dialog>) ===== */
 .dialog {
     width: min(440px, calc(100vw - 32px));
@@ -696,7 +750,11 @@ div.vis-tooltip {
     .folder-head h1 { font-size: 24px; }
     .topbar-inner { padding: 10px 12px 10px 16px; }
     .topbar .brand-name { font-size: 14px; }
-    .nav-link { padding: 8px; }
+    /* Темы, ссылки и «Выйти» помещаются в одну строку */
+    .topbar-nav { gap: 2px; }
+    .topbar .theme-switch button { width: 34px; }
+    .nav-link { padding: 8px 4px; font-size: 14px; }
+    .topbar-nav .btn { min-height: 40px; padding: 0 8px; font-size: 14px; }
     #graph-container { height: 60vh; min-height: 320px; }
 }
 
